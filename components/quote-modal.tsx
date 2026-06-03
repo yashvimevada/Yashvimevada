@@ -46,6 +46,7 @@ export function QuoteModal() {
   const { isOpen, closeModal } = useQuoteModal()
   const [step, setStep] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     eventType: '',
     guestCount: '',
@@ -73,7 +74,10 @@ export function QuoteModal() {
   }
 
   const handleSubmit = async () => {
+    console.log('[v0] Quote Modal: Starting submission...')
     setIsSubmitting(true)
+    setError(null)
+
     try {
       const guestCountMap: { [key: string]: number } = {
         'Less than 50': 50,
@@ -83,23 +87,38 @@ export function QuoteModal() {
         '500+': 750,
       }
 
+      const payload = {
+        eventType: formData.eventType,
+        eventDate: formData.eventDate,
+        guestCount: guestCountMap[formData.guestCount] || 50,
+        budget: formData.budgetRange,
+        location: formData.venuePreference,
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        requirements: formData.requirements,
+      }
+
+      console.log('[v0] Quote Modal: Sending payload:', {
+        eventType: payload.eventType,
+        guestCount: payload.guestCount,
+        email: payload.email,
+        name: payload.name,
+      })
+
       const response = await fetch('/api/quotes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          eventType: formData.eventType,
-          eventDate: formData.eventDate,
-          guestCount: guestCountMap[formData.guestCount] || 50,
-          budget: formData.budgetRange,
-          location: formData.venuePreference,
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          requirements: `${formData.venuePreference}\n${formData.requirements}`,
-        }),
+        body: JSON.stringify(payload),
       })
 
+      console.log('[v0] Quote Modal: Response status:', response.status)
+
       if (response.ok) {
+        const data = await response.json()
+        console.log('[v0] Quote Modal: Success response:', data)
+        
+        // Reset form
         closeModal()
         setStep(1)
         setFormData({
@@ -113,13 +132,19 @@ export function QuoteModal() {
           phone: '',
           eventDate: new Date().toISOString().split('T')[0],
         })
-        alert('Quote request submitted! We will contact you soon.')
+        alert('✓ Quote request submitted successfully! We will contact you within 24 hours.')
       } else {
-        alert('Failed to submit quote request. Please try again.')
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }))
+        const errorMsg = errorData.error || `HTTP ${response.status}`
+        console.error('[v0] Quote Modal: Error response:', errorData)
+        setError(errorMsg)
+        alert(`Failed to submit quote request: ${errorMsg}. Please try again.`)
       }
-    } catch (error) {
-      console.error('Submission error:', error)
-      alert('Error submitting quote request.')
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err)
+      console.error('[v0] Quote Modal: Submission error:', errorMsg)
+      setError(errorMsg)
+      alert(`Error submitting quote request: ${errorMsg}. Please check your connection and try again.`)
     } finally {
       setIsSubmitting(false)
     }
@@ -364,6 +389,11 @@ export function QuoteModal() {
 
             {/* Content */}
             <div className="p-6">
+              {error && (
+                <div className="mb-4 p-4 rounded-lg bg-red-500/10 border border-red-500/30 text-red-700">
+                  <p className="text-sm font-medium">{error}</p>
+                </div>
+              )}
               <AnimatePresence mode="wait">
                 <motion.div
                   key={step}
