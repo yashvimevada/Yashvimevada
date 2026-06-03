@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@radix-ui/react-dialog'
+import * as Dialog from '@radix-ui/react-dialog'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -73,15 +74,20 @@ export function AuthModal() {
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={close}>
-      <DialogContent className="sm:max-w-[425px] bg-background border-accent">
-        <DialogHeader>
-          <DialogTitle className="text-2xl font-serif text-primary">
-            {mode === 'sign-up' ? 'Create Account' : 'Sign In'}
-          </DialogTitle>
-        </DialogHeader>
+    <Dialog.Root open={isOpen} onOpenChange={close}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-black/50 z-40" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-[425px] bg-background border border-accent rounded-lg shadow-lg p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-serif text-primary">
+              {mode === 'sign-up' ? 'Create Account' : 'Sign In'}
+            </h2>
+            <Dialog.Close className="text-foreground/50 hover:text-foreground transition-colors">
+              <X size={20} />
+            </Dialog.Close>
+          </div>
 
-        <div className="space-y-6">
+          <div className="space-y-6">
           {mode === 'sign-up' ? (
             <form onSubmit={handleSignUp} className="space-y-4">
               <div>
@@ -206,7 +212,8 @@ export function AuthModal() {
             Continue with Google
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
