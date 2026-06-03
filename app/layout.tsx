@@ -5,6 +5,7 @@ import './globals.css'
 import { Navbar } from '@/components/navbar'
 import { Footer } from '@/components/footer'
 import { QuoteModal } from '@/components/quote-modal'
+import { AuthModal } from '@/components/auth-modal'
 
 const inter = Inter({ 
   subsets: ['latin'],
@@ -52,6 +53,7 @@ export default function RootLayout({
         <main>{children}</main>
         <Footer />
         <QuoteModal />
+        <AuthModal />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

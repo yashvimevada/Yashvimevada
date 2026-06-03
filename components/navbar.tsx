@@ -3,9 +3,12 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, X } from 'lucide-react'
+import { Menu, X, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useQuoteModal } from '@/hooks/use-quote-modal'
+import { authClient } from '@/lib/auth-client'
+import { useAuthModal } from '@/hooks/use-auth-modal'
+import { useRouter } from 'next/navigation'
 
 const navLinks = [
   { href: '/', label: 'Home' },
@@ -20,7 +23,11 @@ const navLinks = [
 export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const [user, setUser] = useState<any>(null)
+  const [isLoadingAuth, setIsLoadingAuth] = useState(true)
   const { openModal } = useQuoteModal()
+  const { open: openAuthModal } = useAuthModal()
+  const router = useRouter()
 
   useEffect(() => {
     const handleScroll = () => {
@@ -29,6 +36,27 @@ export function Navbar() {
     window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const session = await authClient.getSession()
+        setUser(session?.user || null)
+      } catch (error) {
+        console.error('Failed to load session:', error)
+      } finally {
+        setIsLoadingAuth(false)
+      }
+    }
+    loadUser()
+  }, [])
+
+  const handleLogout = async () => {
+    await authClient.signOut()
+    setUser(null)
+    router.push('/')
+    router.refresh()
+  }
 
   return (
     <motion.header
@@ -62,13 +90,47 @@ export function Navbar() {
           </div>
 
           {/* CTA Button */}
-          <div className="hidden lg:block">
-            <Button
-              onClick={openModal}
-              className="bg-primary text-primary-foreground hover:bg-gold-light font-semibold px-6"
-            >
-              Get Free Quote
-            </Button>
+          <div className="hidden lg:flex items-center gap-4">
+            {!isLoadingAuth && (
+              <>
+                {user ? (
+                  <>
+                    <Link href="/dashboard">
+                      <Button
+                        variant="outline"
+                        className="border-primary text-primary hover:bg-primary/10 font-semibold"
+                      >
+                        Dashboard
+                      </Button>
+                    </Link>
+                    <Button
+                      onClick={handleLogout}
+                      variant="ghost"
+                      className="text-foreground hover:text-primary"
+                      size="sm"
+                    >
+                      <LogOut size={18} />
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      onClick={() => openAuthModal('sign-in')}
+                      variant="outline"
+                      className="border-primary text-primary hover:bg-primary/10 font-semibold"
+                    >
+                      Sign In
+                    </Button>
+                    <Button
+                      onClick={openModal}
+                      className="bg-primary text-primary-foreground hover:bg-gold-light font-semibold px-6"
+                    >
+                      Get Free Quote
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -102,15 +164,51 @@ export function Navbar() {
                   {link.label}
                 </Link>
               ))}
-              <Button
-                onClick={() => {
-                  setIsMobileMenuOpen(false)
-                  openModal()
-                }}
-                className="bg-primary text-primary-foreground hover:bg-gold-light font-semibold mt-4"
-              >
-                Get Free Quote
-              </Button>
+              {!isLoadingAuth && (
+                <>
+                  {user ? (
+                    <>
+                      <Link href="/dashboard" onClick={() => setIsMobileMenuOpen(false)}>
+                        <Button variant="outline" className="w-full border-primary text-primary mt-4">
+                          Dashboard
+                        </Button>
+                      </Link>
+                      <Button
+                        onClick={() => {
+                          setIsMobileMenuOpen(false)
+                          handleLogout()
+                        }}
+                        variant="ghost"
+                        className="text-foreground hover:text-primary w-full"
+                      >
+                        Sign Out
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        onClick={() => {
+                          setIsMobileMenuOpen(false)
+                          openAuthModal('sign-in')
+                        }}
+                        variant="outline"
+                        className="w-full border-primary text-primary mt-4"
+                      >
+                        Sign In
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          setIsMobileMenuOpen(false)
+                          openModal()
+                        }}
+                        className="bg-primary text-primary-foreground hover:bg-gold-light font-semibold"
+                      >
+                        Get Free Quote
+                      </Button>
+                    </>
+                  )}
+                </>
+              )}
             </div>
           </motion.div>
         )}

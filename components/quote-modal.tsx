@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, ChevronLeft, ChevronRight, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useQuoteModal } from '@/hooks/use-quote-modal'
+import { authClient } from '@/lib/auth-client'
+import { useAuthModal } from '@/hooks/use-auth-modal'
 
 const eventTypes = [
   'Wedding',
@@ -44,7 +46,10 @@ const budgetRanges = [
 
 export function QuoteModal() {
   const { isOpen, closeModal } = useQuoteModal()
+  const { open: openAuthModal } = useAuthModal()
   const [step, setStep] = useState(1)
+  const [user, setUser] = useState<any>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [formData, setFormData] = useState({
     eventType: '',
     guestCount: '',
@@ -54,7 +59,30 @@ export function QuoteModal() {
     name: '',
     email: '',
     phone: '',
+    eventDate: new Date().toISOString().split('T')[0],
   })
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const session = await authClient.getSession()
+        if (session?.user) {
+          setUser(session.user)
+          setFormData((prev) => ({
+            ...prev,
+            name: session.user.name || '',
+            email: session.user.email || '',
+            phone: session.user.phone || '',
+          }))
+        }
+      } catch (error) {
+        console.error('Failed to load user:', error)
+      }
+    }
+    if (isOpen) {
+      loadUser()
+    }
+  }, [isOpen])
 
   const totalSteps = 6
 
@@ -70,21 +98,63 @@ export function QuoteModal() {
     if (step > 1) setStep(step - 1)
   }
 
-  const handleSubmit = () => {
-    // Handle form submission
-    console.log('Form submitted:', formData)
-    closeModal()
-    setStep(1)
-    setFormData({
-      eventType: '',
-      guestCount: '',
-      venuePreference: '',
-      budgetRange: '',
-      requirements: '',
-      name: '',
-      email: '',
-      phone: '',
-    })
+  const handleSubmit = async () => {
+    if (!user) {
+      openAuthModal('sign-up')
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const guestCountMap: { [key: string]: number } = {
+        'Less than 50': 50,
+        '50 - 100': 75,
+        '100 - 200': 150,
+        '200 - 500': 350,
+        '500+': 750,
+      }
+
+      const response = await fetch('/api/quotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          eventType: formData.eventType,
+          eventDate: formData.eventDate,
+          guestCount: guestCountMap[formData.guestCount] || 50,
+          budget: formData.budgetRange,
+          location: formData.venuePreference,
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+          requirements: `${formData.venuePreference}\n${formData.requirements}`,
+        }),
+      })
+
+      if (response.ok) {
+        closeModal()
+        setStep(1)
+        setFormData({
+          eventType: '',
+          guestCount: '',
+          venuePreference: '',
+          budgetRange: '',
+          requirements: '',
+          name: '',
+          email: '',
+          phone: '',
+          eventDate: new Date().toISOString().split('T')[0],
+        })
+        alert('Quote request submitted! We will contact you soon.')
+      } else {
+        alert('Failed to submit quote request. Please try again.')
+      }
+    } catch (error) {
+      console.error('Submission error:', error)
+      alert('Error submitting quote request.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const canProceed = () => {
@@ -362,11 +432,11 @@ export function QuoteModal() {
               ) : (
                 <Button
                   onClick={handleSubmit}
-                  disabled={!canProceed()}
+                  disabled={!canProceed() || isSubmitting}
                   className="bg-primary text-primary-foreground hover:bg-gold-light gap-2"
                 >
-                  Submit Request
-                  <Check size={18} />
+                  {isSubmitting ? 'Submitting...' : 'Submit Request'}
+                  {!isSubmitting && <Check size={18} />}
                 </Button>
               )}
             </div>
