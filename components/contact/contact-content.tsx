@@ -43,20 +43,59 @@ export function ContactContent() {
     e.preventDefault()
     setIsSubmitting(true)
     
-    // Simulate form submission
-    await new Promise((resolve) => setTimeout(resolve, 1500))
-    
-    setIsSubmitting(false)
-    setIsSubmitted(true)
-    setFormData({
-      name: '',
-      email: '',
-      phone: '',
-      eventType: '',
-      eventDate: '',
-      budget: '',
-      message: '',
-    })
+    try {
+      // Submit quote request
+      if (formData.eventType && formData.eventDate) {
+        const guestCount = formData.message.includes('guests') 
+          ? parseInt(formData.message.match(/\d+/)?.[0] || '50') 
+          : 50
+        
+        await fetch('/api/quotes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            eventType: formData.eventType,
+            eventDate: formData.eventDate,
+            guestCount,
+            budget: formData.budget,
+            location: 'TBD',
+            name: formData.name,
+            email: formData.email,
+            phone: formData.phone,
+            requirements: formData.message,
+          }),
+        })
+      }
+
+      // Submit contact form
+      await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+          subject: formData.eventType || 'General Inquiry',
+          message: formData.message,
+        }),
+      })
+
+      setIsSubmitting(false)
+      setIsSubmitted(true)
+      setFormData({
+        name: '',
+        email: '',
+        phone: '',
+        eventType: '',
+        eventDate: '',
+        budget: '',
+        message: '',
+      })
+    } catch (error) {
+      console.error('Submission error:', error)
+      setIsSubmitting(false)
+      alert('Failed to submit form. Please try again.')
+    }
   }
 
   return (
@@ -273,8 +312,8 @@ export function ContactContent() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-foreground mb-1">Email Us</h3>
-                  <a href="mailto:info@eliteevents.com" className="text-muted-foreground hover:text-primary transition-colors">
-                    info@eliteevents.com
+                  <a href="mailto:info@asevents.com" className="text-muted-foreground hover:text-primary transition-colors">
+                    info@asevents.com
                   </a>
                 </div>
               </div>
