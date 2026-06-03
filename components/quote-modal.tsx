@@ -1,12 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, ChevronLeft, ChevronRight, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useQuoteModal } from '@/hooks/use-quote-modal'
-import { authClient } from '@/lib/auth-client'
-import { useAuthModal } from '@/hooks/use-auth-modal'
 
 const eventTypes = [
   'Wedding',
@@ -46,9 +44,7 @@ const budgetRanges = [
 
 export function QuoteModal() {
   const { isOpen, closeModal } = useQuoteModal()
-  const { open: openAuthModal } = useAuthModal()
   const [step, setStep] = useState(1)
-  const [user, setUser] = useState<any>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formData, setFormData] = useState({
     eventType: '',
@@ -61,28 +57,6 @@ export function QuoteModal() {
     phone: '',
     eventDate: new Date().toISOString().split('T')[0],
   })
-
-  useEffect(() => {
-    const loadUser = async () => {
-      try {
-        const session = await authClient.getSession()
-        if (session?.user) {
-          setUser(session.user)
-          setFormData((prev) => ({
-            ...prev,
-            name: session.user.name || '',
-            email: session.user.email || '',
-            phone: session.user.phone || '',
-          }))
-        }
-      } catch (error) {
-        console.error('Failed to load user:', error)
-      }
-    }
-    if (isOpen) {
-      loadUser()
-    }
-  }, [isOpen])
 
   const totalSteps = 6
 
@@ -99,11 +73,6 @@ export function QuoteModal() {
   }
 
   const handleSubmit = async () => {
-    if (!user) {
-      openAuthModal('sign-up')
-      return
-    }
-
     setIsSubmitting(true)
     try {
       const guestCountMap: { [key: string]: number } = {
@@ -118,7 +87,6 @@ export function QuoteModal() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: user.id,
           eventType: formData.eventType,
           eventDate: formData.eventDate,
           guestCount: guestCountMap[formData.guestCount] || 50,
